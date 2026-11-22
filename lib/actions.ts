@@ -10,6 +10,50 @@ import {
   type NewWorkoutRecord,
 } from "@/lib/workouts"
 import type { WorkoutRecord } from "@/types/workout"
+import { clearSession, loginUser, registerUser } from "@/lib/auth"
+import { redirect } from "next/navigation"
+
+export async function registerAction(
+  _previousState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string } | undefined> {
+  try {
+    await registerUser({
+      name: String(formData.get("name") ?? ""),
+      email: String(formData.get("email") ?? ""),
+      password: String(formData.get("password") ?? ""),
+    })
+  } catch (error) {
+    return {
+      error:
+        error instanceof Error ? error.message : "회원가입에 실패했습니다.",
+    }
+  }
+  redirect("/")
+}
+
+export async function loginAction(
+  _previousState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string } | undefined> {
+  try {
+    await loginUser({
+      email: String(formData.get("email") ?? ""),
+      password: String(formData.get("password") ?? ""),
+    })
+  } catch (error) {
+    return {
+      error:
+        error instanceof Error ? error.message : "로그인에 실패했습니다.",
+    }
+  }
+  redirect("/")
+}
+
+export async function logoutAction() {
+  await clearSession()
+  redirect("/login")
+}
 
 export async function getWorkoutsAction(): Promise<WorkoutRecord[]> {
   return getWorkouts()

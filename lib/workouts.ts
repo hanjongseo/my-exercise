@@ -1,13 +1,18 @@
 import { connectDB } from "@/lib/mongodb"
 import Workout from "@/models/Workout"
 import type { WorkoutRecord } from "@/types/workout"
+import { requireSessionUser } from "@/lib/auth"
+import mongoose from "mongoose"
 
 export type NewWorkoutRecord = Omit<WorkoutRecord, "id">
 
 export async function getWorkouts(): Promise<WorkoutRecord[]> {
   await connectDB()
+  const user = await requireSessionUser()
 
-  const docs = await Workout.find().sort({ date: -1, createdAt: -1 }).lean()
+  const docs = await Workout.find({ ownerId: user._id })
+    .sort({ date: -1, createdAt: -1 })
+    .lean()
 
   return docs.map((doc) => ({
     id: String(doc._id),
@@ -26,8 +31,9 @@ export async function createWorkout(
   input: NewWorkoutRecord,
 ): Promise<WorkoutRecord> {
   await connectDB()
+  const user = await requireSessionUser()
 
-  const doc = await Workout.create(input)
+  const doc = await Workout.create({ ...input, ownerId: user._id })
 
   return {
     id: String(doc._id),
@@ -44,8 +50,12 @@ export async function createWorkout(
 
 export async function deleteWorkout(id: string): Promise<boolean> {
   await connectDB()
+  const user = await requireSessionUser()
 
-  const result = await Workout.findByIdAndDelete(id)
+  const result = await Workout.findOneAndDelete({
+    _id: new mongoose.Types.ObjectId(id),
+    ownerId: user._id,
+  })
 
   return result !== null
 }
@@ -55,11 +65,13 @@ export async function updateWorkout(
   input: NewWorkoutRecord,
 ): Promise<WorkoutRecord> {
   await connectDB()
+  const user = await requireSessionUser()
 
-  const doc = await Workout.findByIdAndUpdate(id, input, {
-    new: true,
-    runValidators: true,
-  }).lean()
+  const doc = await Workout.findOneAndUpdate(
+    { _id: new mongoose.Types.ObjectId(id), ownerId: user._id },
+    input,
+    { new: true, runValidators: true },
+  ).lean()
 
   if (!doc) {
     throw new Error("수정할 운동 기록을 찾을 수 없습니다.")

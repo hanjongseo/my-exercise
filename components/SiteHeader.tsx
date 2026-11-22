@@ -1,5 +1,7 @@
 import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
+import { getSessionUser } from "@/lib/auth"
+import { logoutAction } from "@/lib/actions"
 
 const navigation = [
   { label: "대시보드", href: "/#top" },
@@ -7,7 +9,9 @@ const navigation = [
   { label: "운동 기록", href: "/workouts" },
 ]
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  const user = await getSessionUser()
+
   return (
     <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-[#f7f8f5]/95 backdrop-blur">
       <div className="mx-auto flex h-[70px] max-w-6xl items-center justify-between px-5 sm:px-8 lg:px-10">
@@ -31,12 +35,36 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <Link
-          href="/workouts/new"
-          className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold transition hover:border-stone-900"
-        >
-          기록 추가 <ArrowUpRight size={16} />
-        </Link>
+        <div className="flex items-center gap-2">
+          {user ? (
+            <>
+              <span className="hidden text-sm font-semibold text-stone-600 sm:inline">
+                {String(user.name)}
+              </span>
+              <form action={logoutAction}>
+                <button
+                  type="submit"
+                  className="rounded-full border border-stone-300 bg-white px-3 py-2.5 text-sm font-bold transition hover:border-stone-900"
+                >
+                  로그아웃
+                </button>
+              </form>
+              <Link
+                href="/workouts/new"
+                className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold transition hover:border-stone-900"
+              >
+                기록 추가 <ArrowUpRight size={16} />
+              </Link>
+            </>
+          ) : (
+            <Link
+              href="/login"
+              className="rounded-full border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold transition hover:border-stone-900"
+            >
+              로그인
+            </Link>
+          )}
+        </div>
       </div>
     </header>
   )

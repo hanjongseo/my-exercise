@@ -2,6 +2,12 @@ import { model, models, Schema } from "mongoose"
 
 const workoutSchema = new Schema(
   {
+    ownerId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
     date: { type: String, required: true },
     title: {
       type: String,
