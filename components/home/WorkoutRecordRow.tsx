@@ -1,6 +1,7 @@
 import { Clock3, Trash2 } from "lucide-react"
 import type { WorkoutRecord } from "@/types/workout"
 import { formatWorkoutDate } from "@/lib/date"
+import { estimateOneRepMax } from "@/lib/one-rep-max"
 import { WorkoutCategoryBadge } from "@/components/home/WorkoutCategoryBadge"
 import Link from "next/link"
 
@@ -13,6 +14,11 @@ export function WorkoutRecordRow({
   showNote?: boolean
   onDelete: () => void
 }) {
+  const oneRepMax =
+    record.weightKg !== undefined && record.reps !== undefined
+      ? estimateOneRepMax(record.weightKg, record.reps)
+      : undefined
+
   return (
     <article className="grid gap-3 px-5 py-4 transition hover:bg-stone-50/70 md:grid-cols-[1.05fr_1.1fr_0.85fr_1.65fr_0.55fr_auto] md:items-center md:gap-4">
       <p className="text-xs font-medium tabular-nums text-stone-400">
@@ -30,6 +36,10 @@ export function WorkoutRecordRow({
       <p className="text-sm leading-5 text-stone-500">
         {record.detail}
         {record.sets ? ` · 총 ${record.sets}세트` : ""}
+        {record.weightKg !== undefined && record.reps !== undefined
+          ? ` · ${record.weightKg}kg × ${record.reps}회`
+          : ""}
+        {oneRepMax !== undefined ? ` · 추정 1RM ${oneRepMax.toFixed(1)}kg` : ""}
         {record.distance ? ` · ${record.distance}km` : ""}
       </p>
       <p className="inline-flex items-center gap-1 text-sm font-bold md:justify-end">

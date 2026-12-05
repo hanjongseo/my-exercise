@@ -22,6 +22,8 @@ export async function getWorkouts(): Promise<WorkoutRecord[]> {
     detail: doc.detail,
     duration: doc.duration,
     ...(doc.sets != null ? { sets: doc.sets } : {}),
+    ...(doc.weightKg != null ? { weightKg: doc.weightKg } : {}),
+    ...(doc.reps != null ? { reps: doc.reps } : {}),
     ...(doc.distance != null ? { distance: doc.distance } : {}),
     ...(doc.note ? { note: doc.note } : {}),
   })) as WorkoutRecord[]
@@ -43,6 +45,8 @@ export async function createWorkout(
     detail: doc.detail,
     duration: doc.duration,
     ...(doc.sets != null ? { sets: doc.sets } : {}),
+    ...(doc.weightKg != null ? { weightKg: doc.weightKg } : {}),
+    ...(doc.reps != null ? { reps: doc.reps } : {}),
     ...(doc.distance != null ? { distance: doc.distance } : {}),
     ...(doc.note ? { note: doc.note } : {}),
   } as WorkoutRecord
@@ -66,10 +70,14 @@ export async function updateWorkout(
 ): Promise<WorkoutRecord> {
   await connectDB()
   const user = await requireSessionUser()
+  const unsetFields: Record<string, 1> = {}
+
+  if (input.weightKg === undefined) unsetFields.weightKg = 1
+  if (input.reps === undefined) unsetFields.reps = 1
 
   const doc = await Workout.findOneAndUpdate(
     { _id: new mongoose.Types.ObjectId(id), ownerId: user._id },
-    input,
+    { $set: input, $unset: unsetFields },
     { new: true, runValidators: true },
   ).lean()
 
@@ -85,6 +93,8 @@ export async function updateWorkout(
     detail: doc.detail,
     duration: doc.duration,
     ...(doc.sets != null ? { sets: doc.sets } : {}),
+    ...(doc.weightKg != null ? { weightKg: doc.weightKg } : {}),
+    ...(doc.reps != null ? { reps: doc.reps } : {}),
     ...(doc.distance != null ? { distance: doc.distance } : {}),
     ...(doc.note ? { note: doc.note } : {}),
   } as WorkoutRecord

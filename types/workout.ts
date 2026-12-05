@@ -8,6 +8,8 @@ export type WorkoutRecord = {
   detail: string;
   duration: number;
   sets?: number;
+  weightKg?: number;
+  reps?: number;
   distance?: number;
   note?: string;
 };

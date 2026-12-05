@@ -86,11 +86,95 @@ export async function loginUser(input: { email: string; password: string }) {
   await connectDB()
 
   const email = input.email.trim().toLowerCase()
-  const user = await User.findOne({ email }).select("+passwordHash")
+  const user = await User.findOne({ email }).select(
+    "+passwordHash failedLoginAttempts lockUntil",
+  )
   if (!user) throw new Error("이메일 또는 비밀번호가 올바르지 않습니다.")
 
+  const now = new Date()
+  if (user.lockUntil && user.lockUntil.getTime() > now.getTime()) {
+    throw new Error(
+      `${Math.ceil((user.lockUntil.getTime() - now.getTime()) / 1000)}초 후 다시 시도해주세요.`,
+    )
+  }
+
+  if (user.lockUntil) {
+    await User.updateOne(
+      { _id: user._id, lockUntil: { $lte: now } },
+      { $set: { failedLoginAttempts: 0 }, $unset: { lockUntil: 1 } },
+    )
+  }
+
   const valid = await bcrypt.compare(input.password, user.passwordHash)
-  if (!valid) throw new Error("이메일 또는 비밀번호가 올바르지 않습니다.")
+  const availableAccount = {
+    $or: [
+      { lockUntil: { $exists: false } },
+      { lockUntil: { $lte: now } },
+    ],
+  }
+
+  if (!valid) {
+    const failedAttempt = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        $and: [
+          availableAccount,
+          {
+            $or: [
+              { failedLoginAttempts: { $lt: 4 } },
+              { failedLoginAttempts: { $exists: false } },
+            ],
+          },
+        ],
+      },
+      { $inc: { failedLoginAttempts: 1 } },
+    )
+
+    if (failedAttempt) {
+      throw new Error("이메일 또는 비밀번호가 올바르지 않습니다.")
+    }
+
+    const lockUntil = new Date(Date.now() + 30_000)
+    const lockedUser = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        $and: [availableAccount, { failedLoginAttempts: { $gte: 4 } }],
+      },
+      { $set: { failedLoginAttempts: 5, lockUntil } },
+    )
+
+    if (lockedUser) {
+      throw new Error("로그인 5회 실패로 30초 동안 로그인이 제한됩니다.")
+    }
+
+    const currentUser = await User.findById(user._id).select("lockUntil")
+    const secondsRemaining = currentUser?.lockUntil
+      ? Math.max(
+          1,
+          Math.ceil((currentUser.lockUntil.getTime() - Date.now()) / 1000),
+        )
+      : 30
+    throw new Error(
+      `로그인 시도가 너무 많습니다. ${secondsRemaining}초 후 다시 시도해주세요.`,
+    )
+  }
+
+  const authenticatedUser = await User.findOneAndUpdate(
+    { _id: user._id, ...availableAccount },
+    { $set: { failedLoginAttempts: 0 }, $unset: { lockUntil: 1 } },
+  )
+  if (!authenticatedUser) {
+    const currentUser = await User.findById(user._id).select("lockUntil")
+    const secondsRemaining = currentUser?.lockUntil
+      ? Math.max(
+          1,
+          Math.ceil((currentUser.lockUntil.getTime() - Date.now()) / 1000),
+        )
+      : 30
+    throw new Error(
+      `로그인 시도가 너무 많습니다. ${secondsRemaining}초 후 다시 시도해주세요.`,
+    )
+  }
 
   await createSession(String(user._id))
   return { id: String(user._id), name: user.name, email: user.email }

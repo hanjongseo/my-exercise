@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { Save } from "lucide-react"
 
 import { useWorkoutStore } from "@/components/workouts/WorkoutProvider"
+import { estimateOneRepMax } from "@/lib/one-rep-max"
 import type { WorkoutCategory, WorkoutRecord } from "@/types/workout"
 
 const inputClass =
@@ -21,6 +22,16 @@ export function WorkoutEditForm({ record }: { record: WorkoutRecord }) {
 
   const [error, setError] = useState("")
   const [isSaving, setIsSaving] = useState(false)
+  const [weightKgValue, setWeightKgValue] = useState(
+    record.weightKg === undefined ? "" : String(record.weightKg),
+  )
+  const [repsValue, setRepsValue] = useState(
+    record.reps === undefined ? "" : String(record.reps),
+  )
+  const estimatedOneRepMax =
+    weightKgValue && repsValue
+      ? estimateOneRepMax(Number(weightKgValue), Number(repsValue))
+      : undefined
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -40,9 +51,15 @@ export function WorkoutEditForm({ record }: { record: WorkoutRecord }) {
 
     const setsValue = String(formData.get("sets") ?? "").trim()
 
+    const weightKgValue = String(formData.get("weightKg") ?? "").trim()
+
+    const repsValue = String(formData.get("reps") ?? "").trim()
+
     const distanceValue = String(formData.get("distance") ?? "").trim()
 
     const note = String(formData.get("note") ?? "").trim()
+    const weightKg = weightKgValue ? Number(weightKgValue) : undefined
+    const reps = repsValue ? Number(repsValue) : undefined
 
     if (!date || !title || !detail || !validCategories.includes(category)) {
       setError("날짜, 운동 이름, 종류, 운동 내용을 입력해주세요.")
@@ -51,6 +68,27 @@ export function WorkoutEditForm({ record }: { record: WorkoutRecord }) {
 
     if (!Number.isFinite(duration) || duration < 1 || duration > 600) {
       setError("운동 시간은 1분 이상 600분 이하로 입력해주세요.")
+      return
+    }
+
+    if ((weightKg === undefined) !== (reps === undefined)) {
+      setError("1RM을 계산하려면 중량과 반복 횟수를 모두 입력해주세요.")
+      return
+    }
+
+    if (
+      weightKg !== undefined &&
+      (!Number.isFinite(weightKg) || weightKg < 0.1 || weightKg > 1000)
+    ) {
+      setError("중량은 0.1kg 이상 1000kg 이하로 입력해주세요.")
+      return
+    }
+
+    if (
+      reps !== undefined &&
+      (!Number.isInteger(reps) || reps < 1 || reps > 30)
+    ) {
+      setError("반복 횟수는 1~30 사이의 정수로 입력해주세요.")
       return
     }
 
@@ -83,6 +121,8 @@ export function WorkoutEditForm({ record }: { record: WorkoutRecord }) {
         detail,
         duration,
         ...(sets !== undefined ? { sets } : {}),
+        ...(weightKg !== undefined ? { weightKg } : {}),
+        ...(reps !== undefined ? { reps } : {}),
         ...(distance !== undefined ? { distance } : {}),
         ...(note ? { note } : {}),
       })
@@ -175,6 +215,46 @@ export function WorkoutEditForm({ record }: { record: WorkoutRecord }) {
             defaultValue={record.sets ?? ""}
           />
         </label>
+
+        <label className={labelClass}>
+          중량 kg (선택)
+          <input
+            className={inputClass}
+            type="number"
+            name="weightKg"
+            min="0.1"
+            max="1000"
+            step="0.1"
+            placeholder="예: 60"
+            value={weightKgValue}
+            onChange={(event) => setWeightKgValue(event.target.value)}
+          />
+        </label>
+
+        <label className={labelClass}>
+          반복 횟수 (선택, 최대 30회)
+          <input
+            className={inputClass}
+            type="number"
+            name="reps"
+            min="1"
+            max="30"
+            step="1"
+            placeholder="예: 8"
+            value={repsValue}
+            onChange={(event) => setRepsValue(event.target.value)}
+          />
+        </label>
+
+        {weightKgValue && repsValue && (
+          <p className="rounded-xl bg-lime-50 px-4 py-3 text-sm font-semibold text-green-900 sm:col-span-2">
+            추정 1RM:{" "}
+            {estimatedOneRepMax === undefined
+              ? "계산할 수 없습니다."
+              : `${estimatedOneRepMax.toFixed(1)} kg`}
+            <span className="ml-2 font-normal text-green-800"></span>
+          </p>
+        )}
 
         <label className={labelClass}>
           러닝 거리 km (선택)

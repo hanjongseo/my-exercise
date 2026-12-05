@@ -26,6 +26,16 @@ const workoutSchema = new Schema(
       min: 1,
     },
     sets: { type: Number, min: 1 },
+    weightKg: { type: Number, min: 0.1, max: 1000 },
+    reps: {
+      type: Number,
+      min: 1,
+      max: 30,
+      validate: {
+        validator: Number.isInteger,
+        message: "반복 횟수는 정수여야 합니다.",
+      },
+    },
     distance: { type: Number, min: 0.1 },
     note: { type: String, trim: true },
   },

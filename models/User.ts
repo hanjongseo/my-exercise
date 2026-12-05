@@ -11,6 +11,8 @@ const userSchema = new Schema(
       trim: true,
     },
     passwordHash: { type: String, required: true, select: false },
+    failedLoginAttempts: { type: Number, default: 0 },
+    lockUntil: { type: Date },
   },
   { timestamps: true },
 )
