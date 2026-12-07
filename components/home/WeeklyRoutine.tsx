@@ -65,7 +65,7 @@ export function WeeklyRoutine() {
     >
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h2 className="mt-1.5 text-xl font-black">이번 주 운동 루틴</h2>
+          <h2 className="mt-1.5 text-xl font-black">부위별 주의점 </h2>
         </div>
       </div>
       <div className="mt-5 divide-y divide-stone-100">
