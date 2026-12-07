@@ -1,4 +1,5 @@
 import { model, models, Schema } from "mongoose"
+import { MAX_WEEKLY_WORKOUT_GOAL } from "@/types/workout"
 
 const userSchema = new Schema(
   {
@@ -11,6 +12,12 @@ const userSchema = new Schema(
       trim: true,
     },
     passwordHash: { type: String, required: true, select: false },
+    weeklyGoal: {
+      type: Number,
+      default: 3,
+      min: 1,
+      max: MAX_WEEKLY_WORKOUT_GOAL,
+    },
     failedLoginAttempts: { type: Number, default: 0 },
     lockUntil: { type: Date },
   },

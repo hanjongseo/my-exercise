@@ -26,6 +26,11 @@ export function WorkoutRecordRow({
       </p>
       <div>
         <p className="text-sm font-bold">{record.title}</p>
+        {record.condition && (
+          <p className="mt-1 text-xs font-medium text-stone-400">
+            운동 전 컨디션: {record.condition}
+          </p>
+        )}
         {showNote && record.note && (
           <p className="mt-1 text-xs text-stone-400">{record.note}</p>
         )}

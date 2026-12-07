@@ -12,6 +12,10 @@ import {
 import type { WorkoutRecord } from "@/types/workout"
 import { clearSession, loginUser, registerUser } from "@/lib/auth"
 import { redirect } from "next/navigation"
+import {
+  getWeeklyGoal,
+  updateWeeklyGoal,
+} from "@/lib/user-preferences"
 
 export async function registerAction(
   _previousState: { error?: string } | undefined,
@@ -57,6 +61,16 @@ export async function logoutAction() {
 
 export async function getWorkoutsAction(): Promise<WorkoutRecord[]> {
   return getWorkouts()
+}
+
+export async function getWeeklyGoalAction(): Promise<number> {
+  return getWeeklyGoal()
+}
+
+export async function updateWeeklyGoalAction(goal: number): Promise<number> {
+  const updatedGoal = await updateWeeklyGoal(goal)
+  revalidatePath("/")
+  return updatedGoal
 }
 
 export async function createWorkoutAction(

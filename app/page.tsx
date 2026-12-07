@@ -5,6 +5,7 @@ import { HeroSection } from "@/components/home/HeroSection"
 import { StatsGrid } from "@/components/home/StatsGrid"
 import { WeeklyRoutine } from "@/components/home/WeeklyRoutine"
 import { RecentWorkoutsSection } from "@/components/home/RecentWorkoutsSection"
+import { WorkoutInsights } from "@/components/home/WorkoutInsights"
 import { useWorkoutStore } from "@/components/workouts/WorkoutProvider"
 import type { WorkoutStats } from "@/types/workout"
 
@@ -46,6 +47,7 @@ export default function Home() {
     >
       <HeroSection />
       <StatsGrid stats={stats} />
+      <WorkoutInsights records={records} />
       <div className="mt-7 w-full">
         <WeeklyRoutine />
       </div>

@@ -7,7 +7,11 @@ import { Save } from "lucide-react"
 
 import { useWorkoutStore } from "@/components/workouts/WorkoutProvider"
 import { estimateOneRepMax } from "@/lib/one-rep-max"
-import type { WorkoutCategory, WorkoutRecord } from "@/types/workout"
+import type {
+  WorkoutCategory,
+  WorkoutCondition,
+  WorkoutRecord,
+} from "@/types/workout"
 
 const inputClass =
   "mt-2 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-stone-300 focus:border-green-600 focus:ring-2 focus:ring-green-100"
@@ -15,6 +19,7 @@ const inputClass =
 const labelClass = "text-sm font-bold text-stone-700"
 
 const validCategories: WorkoutCategory[] = ["근력", "유산소", "스트레칭"]
+const validConditions: WorkoutCondition[] = ["좋음", "보통", "피곤함"]
 
 export function WorkoutEditForm({ record }: { record: WorkoutRecord }) {
   const router = useRouter()
@@ -58,11 +63,20 @@ export function WorkoutEditForm({ record }: { record: WorkoutRecord }) {
     const distanceValue = String(formData.get("distance") ?? "").trim()
 
     const note = String(formData.get("note") ?? "").trim()
+    const conditionValue = String(formData.get("condition") ?? "").trim()
+    const condition = conditionValue
+      ? (conditionValue as WorkoutCondition)
+      : undefined
     const weightKg = weightKgValue ? Number(weightKgValue) : undefined
     const reps = repsValue ? Number(repsValue) : undefined
 
     if (!date || !title || !detail || !validCategories.includes(category)) {
       setError("날짜, 운동 이름, 종류, 운동 내용을 입력해주세요.")
+      return
+    }
+
+    if (condition && !validConditions.includes(condition)) {
+      setError("컨디션 선택값을 확인해주세요.")
       return
     }
 
@@ -125,6 +139,7 @@ export function WorkoutEditForm({ record }: { record: WorkoutRecord }) {
         ...(reps !== undefined ? { reps } : {}),
         ...(distance !== undefined ? { distance } : {}),
         ...(note ? { note } : {}),
+        ...(condition ? { condition } : {}),
       })
 
       router.push("/workouts")
@@ -202,6 +217,20 @@ export function WorkoutEditForm({ record }: { record: WorkoutRecord }) {
             defaultValue={record.duration}
             required
           />
+        </label>
+
+        <label className={labelClass}>
+          운동 전 컨디션 (선택)
+          <select
+            className={inputClass}
+            name="condition"
+            defaultValue={record.condition ?? ""}
+          >
+            <option value="">기록 안 함</option>
+            <option value="좋음">좋음</option>
+            <option value="보통">보통</option>
+            <option value="피곤함">피곤함</option>
+          </select>
         </label>
 
         <label className={labelClass}>

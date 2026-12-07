@@ -38,6 +38,7 @@ const workoutSchema = new Schema(
     },
     distance: { type: Number, min: 0.1 },
     note: { type: String, trim: true },
+    condition: { type: String, enum: ["좋음", "보통", "피곤함"] },
   },
   { timestamps: true },
 )

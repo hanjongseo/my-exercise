@@ -26,6 +26,7 @@ export async function getWorkouts(): Promise<WorkoutRecord[]> {
     ...(doc.reps != null ? { reps: doc.reps } : {}),
     ...(doc.distance != null ? { distance: doc.distance } : {}),
     ...(doc.note ? { note: doc.note } : {}),
+    ...(doc.condition ? { condition: doc.condition } : {}),
   })) as WorkoutRecord[]
 }
 
@@ -49,6 +50,7 @@ export async function createWorkout(
     ...(doc.reps != null ? { reps: doc.reps } : {}),
     ...(doc.distance != null ? { distance: doc.distance } : {}),
     ...(doc.note ? { note: doc.note } : {}),
+    ...(doc.condition ? { condition: doc.condition } : {}),
   } as WorkoutRecord
 }
 
@@ -74,6 +76,7 @@ export async function updateWorkout(
 
   if (input.weightKg === undefined) unsetFields.weightKg = 1
   if (input.reps === undefined) unsetFields.reps = 1
+  if (input.condition === undefined) unsetFields.condition = 1
 
   const doc = await Workout.findOneAndUpdate(
     { _id: new mongoose.Types.ObjectId(id), ownerId: user._id },
@@ -97,5 +100,6 @@ export async function updateWorkout(
     ...(doc.reps != null ? { reps: doc.reps } : {}),
     ...(doc.distance != null ? { distance: doc.distance } : {}),
     ...(doc.note ? { note: doc.note } : {}),
+    ...(doc.condition ? { condition: doc.condition } : {}),
   } as WorkoutRecord
 }

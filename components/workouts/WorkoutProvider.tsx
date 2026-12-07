@@ -12,6 +12,8 @@ import {
 
 import {
   getWorkoutsAction,
+  getWeeklyGoalAction,
+  updateWeeklyGoalAction,
   createWorkoutAction,
   updateWorkoutAction,
   deleteWorkoutAction,
@@ -32,6 +34,10 @@ type WorkoutContextValue = {
 
   isReady: boolean
 
+  weeklyGoal: number
+
+  updateWeeklyGoal: (goal: number) => Promise<void>
+
   addWorkout: (record: NewWorkoutRecord) => Promise<WorkoutRecord>
 
   deleteWorkout: (id: string) => Promise<void>
@@ -46,6 +52,8 @@ function sortRecords(records: WorkoutRecord[]) {
 export function WorkoutProvider({ children }: { children: ReactNode }) {
   const [records, setRecords] = useState<WorkoutRecord[]>([])
 
+  const [weeklyGoal, setWeeklyGoal] = useState(3)
+
   const [isReady, setIsReady] = useState(false)
 
   const [loadError, setLoadError] = useState("")
@@ -53,11 +61,12 @@ export function WorkoutProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true
 
-    getWorkoutsAction()
-      .then((data) => {
+    Promise.all([getWorkoutsAction(), getWeeklyGoalAction()])
+      .then(([data, goal]) => {
         if (active) {
           startTransition(() => {
             setRecords(sortRecords(data))
+            setWeeklyGoal(goal)
           })
         }
       })
@@ -95,6 +104,11 @@ export function WorkoutProvider({ children }: { children: ReactNode }) {
     return saved
   }, [])
 
+  const updateWeeklyGoal = useCallback(async (goal: number) => {
+    const savedGoal = await updateWeeklyGoalAction(goal)
+    setWeeklyGoal(savedGoal)
+  }, [])
+
   const updateWorkout = useCallback(
     async (id: string, record: NewWorkoutRecord) => {
       const updated = await updateWorkoutAction(id, record)
@@ -121,6 +135,10 @@ export function WorkoutProvider({ children }: { children: ReactNode }) {
         records,
 
         isReady,
+
+        weeklyGoal,
+
+        updateWeeklyGoal,
 
         addWorkout,
 
