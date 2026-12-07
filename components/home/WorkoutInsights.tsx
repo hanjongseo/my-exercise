@@ -5,10 +5,7 @@ import { CalendarDays, Save, Target, TrendingUp, Trophy } from "lucide-react"
 import { useWorkoutStore } from "@/components/workouts/WorkoutProvider"
 import { getTodayString } from "@/lib/date"
 import { estimateOneRepMax } from "@/lib/one-rep-max"
-import {
-  MAX_WEEKLY_WORKOUT_GOAL,
-  type WorkoutRecord,
-} from "@/types/workout"
+import { MAX_WEEKLY_WORKOUT_GOAL, type WorkoutRecord } from "@/types/workout"
 
 function parseDateKey(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
@@ -190,13 +187,11 @@ export function WorkoutInsights({ records }: { records: WorkoutRecord[] }) {
               {Array.from(
                 { length: MAX_WEEKLY_WORKOUT_GOAL },
                 (_, index) => index + 1,
-              ).map(
-                (goal) => (
-                  <option key={goal} value={goal}>
-                    주 {goal}회 운동 목표
-                  </option>
-                ),
-              )}
+              ).map((goal) => (
+                <option key={goal} value={goal}>
+                  주 {goal}회 운동 목표
+                </option>
+              ))}
             </select>
             <button
               type="submit"
@@ -254,7 +249,7 @@ export function WorkoutInsights({ records }: { records: WorkoutRecord[] }) {
             ? `${monthDate.getUTCFullYear()}년 ${monthDate.getUTCMonth() + 1}월`
             : "달력"}
           <span className="ml-2 text-xs font-medium text-stone-400">
-            초록 배경은 운동 기록, 회색 테두리는 오늘이에요
+            초록 배경은 운동 기록, 회색 테두리는 오늘날짜입니다.
           </span>
         </p>
         <div className="mt-4 grid grid-cols-7 gap-1 text-center">
