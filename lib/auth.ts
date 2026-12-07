@@ -1,11 +1,16 @@
 import bcrypt from "bcryptjs"
+import { createHmac } from "node:crypto"
 import mongoose from "mongoose"
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { SignJWT, jwtVerify } from "jose"
 import { connectDB } from "@/lib/mongodb"
+import LoginAttempt from "@/models/LoginAttempt"
 import User from "@/models/User"
 
 const SESSION_COOKIE = "my_exercise_session"
+const LOGIN_ATTEMPT_LIMIT = 5
+const LOGIN_LOCK_DURATION_MS = 30_000
+const LOGIN_ATTEMPT_TTL_MS = 24 * 60 * 60 * 1000
 
 function getSessionSecret() {
   const secret = process.env.AUTH_SECRET
@@ -85,73 +90,112 @@ export async function registerUser(input: {
 export async function loginUser(input: { email: string; password: string }) {
   await connectDB()
 
-  const email = input.email.trim().toLowerCase()
-  const user = await User.findOne({ email }).select(
-    "+passwordHash failedLoginAttempts lockUntil",
-  )
-  if (!user) throw new Error("이메일 또는 비밀번호가 올바르지 않습니다.")
+  const requestHeaders = await headers()
+  const forwardedIp = requestHeaders.get("x-forwarded-for")?.split(",")[0].trim()
+  const clientIp = requestHeaders.get("x-real-ip")?.trim() || forwardedIp
+  if (!clientIp) {
+    throw new Error("접속 IP를 확인할 수 없어 로그인할 수 없습니다.")
+  }
+
+  const authSecret = process.env.AUTH_SECRET
+  if (!authSecret) throw new Error("AUTH_SECRET가 설정되지 않았습니다.")
+  const ipHash = createHmac("sha256", authSecret).update(clientIp).digest("hex")
+
+  try {
+    await LoginAttempt.updateOne(
+      { ipHash },
+      {
+        $set: {
+          expiresAt: new Date(Date.now() + LOGIN_ATTEMPT_TTL_MS),
+        },
+        $setOnInsert: {
+          ipHash,
+          failedLoginAttempts: 0,
+        },
+      },
+      { upsert: true },
+    )
+  } catch (error) {
+    if (
+      !(
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === 11000
+      )
+    ) {
+      throw error
+    }
+  }
 
   const now = new Date()
-  if (user.lockUntil && user.lockUntil.getTime() > now.getTime()) {
+  const currentAttempt = await LoginAttempt.findOne({ ipHash }).select(
+    "failedLoginAttempts lockUntil",
+  )
+  if (currentAttempt?.lockUntil && currentAttempt.lockUntil > now) {
     throw new Error(
-      `${Math.ceil((user.lockUntil.getTime() - now.getTime()) / 1000)}초 후 다시 시도해주세요.`,
+      `${Math.ceil((currentAttempt.lockUntil.getTime() - now.getTime()) / 1000)}초 후 다시 시도해주세요.`,
     )
   }
 
-  if (user.lockUntil) {
-    await User.updateOne(
-      { _id: user._id, lockUntil: { $lte: now } },
-      { $set: { failedLoginAttempts: 0 }, $unset: { lockUntil: 1 } },
-    )
-  }
+  const email = input.email.trim().toLowerCase()
+  const user = await User.findOne({ email }).select("+passwordHash")
+  const valid =
+    user && (await bcrypt.compare(input.password, user.passwordHash))
 
-  const valid = await bcrypt.compare(input.password, user.passwordHash)
-  const availableAccount = {
-    $or: [
-      { lockUntil: { $exists: false } },
-      { lockUntil: { $lte: now } },
-    ],
-  }
-
-  if (!valid) {
-    const failedAttempt = await User.findOneAndUpdate(
+  if (!valid || !user) {
+    const lockUntil = new Date(Date.now() + LOGIN_LOCK_DURATION_MS)
+    const nextAttemptCount = {
+      $add: [
+        {
+          $cond: [
+            { $gt: ["$lockUntil", now] },
+            0,
+            { $ifNull: ["$failedLoginAttempts", 0] },
+          ],
+        },
+        1,
+      ],
+    }
+    const failedAttempt = await LoginAttempt.findOneAndUpdate(
       {
-        _id: user._id,
-        $and: [
-          availableAccount,
-          {
-            $or: [
-              { failedLoginAttempts: { $lt: 4 } },
-              { failedLoginAttempts: { $exists: false } },
-            ],
-          },
-        ],
+        ipHash,
+        $or: [{ lockUntil: { $exists: false } }, { lockUntil: { $lte: now } }],
       },
-      { $inc: { failedLoginAttempts: 1 } },
+      [
+        {
+          $set: {
+            failedLoginAttempts: nextAttemptCount,
+            lockUntil: {
+              $cond: [
+                { $gte: [nextAttemptCount, LOGIN_ATTEMPT_LIMIT] },
+                lockUntil,
+                "$$REMOVE",
+              ],
+            },
+            expiresAt: new Date(Date.now() + LOGIN_ATTEMPT_TTL_MS),
+          },
+        },
+      ],
+      { new: true, updatePipeline: true },
     )
 
+    if (failedAttempt?.lockUntil) {
+      throw new Error("로그인 5회 실패로 30초 동안 로그인이 제한됩니다.")
+    }
     if (failedAttempt) {
       throw new Error("이메일 또는 비밀번호가 올바르지 않습니다.")
     }
 
-    const lockUntil = new Date(Date.now() + 30_000)
-    const lockedUser = await User.findOneAndUpdate(
-      {
-        _id: user._id,
-        $and: [availableAccount, { failedLoginAttempts: { $gte: 4 } }],
-      },
-      { $set: { failedLoginAttempts: 5, lockUntil } },
+    const lockedAttempt = await LoginAttempt.findOne({ ipHash }).select(
+      "lockUntil",
     )
-
-    if (lockedUser) {
-      throw new Error("로그인 5회 실패로 30초 동안 로그인이 제한됩니다.")
-    }
-
-    const currentUser = await User.findById(user._id).select("lockUntil")
-    const secondsRemaining = currentUser?.lockUntil
+    const secondsRemaining = lockedAttempt?.lockUntil
       ? Math.max(
           1,
-          Math.ceil((currentUser.lockUntil.getTime() - Date.now()) / 1000),
+          Math.ceil(
+            (lockedAttempt.lockUntil.getTime() - Date.now()) / 1000,
+          ),
         )
       : 30
     throw new Error(
@@ -159,16 +203,29 @@ export async function loginUser(input: { email: string; password: string }) {
     )
   }
 
-  const authenticatedUser = await User.findOneAndUpdate(
-    { _id: user._id, ...availableAccount },
-    { $set: { failedLoginAttempts: 0 }, $unset: { lockUntil: 1 } },
+  const authenticatedAttempt = await LoginAttempt.findOneAndUpdate(
+    {
+      ipHash,
+      $or: [{ lockUntil: { $exists: false } }, { lockUntil: { $lte: now } }],
+    },
+    {
+      $set: {
+        failedLoginAttempts: 0,
+        expiresAt: new Date(Date.now() + LOGIN_ATTEMPT_TTL_MS),
+      },
+      $unset: { lockUntil: 1 },
+    },
   )
-  if (!authenticatedUser) {
-    const currentUser = await User.findById(user._id).select("lockUntil")
-    const secondsRemaining = currentUser?.lockUntil
+  if (!authenticatedAttempt) {
+    const lockedAttempt = await LoginAttempt.findOne({ ipHash }).select(
+      "lockUntil",
+    )
+    const secondsRemaining = lockedAttempt?.lockUntil
       ? Math.max(
           1,
-          Math.ceil((currentUser.lockUntil.getTime() - Date.now()) / 1000),
+          Math.ceil(
+            (lockedAttempt.lockUntil.getTime() - Date.now()) / 1000,
+          ),
         )
       : 30
     throw new Error(

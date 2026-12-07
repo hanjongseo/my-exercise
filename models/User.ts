@@ -18,8 +18,6 @@ const userSchema = new Schema(
       min: 1,
       max: MAX_WEEKLY_WORKOUT_GOAL,
     },
-    failedLoginAttempts: { type: Number, default: 0 },
-    lockUntil: { type: Date },
   },
   { timestamps: true },
 )
